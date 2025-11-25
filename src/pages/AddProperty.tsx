@@ -16,6 +16,9 @@ export default function AddProperty() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string>("");
   const [formData, setFormData] = useState({
     title: "",
     description: "",
@@ -27,11 +30,46 @@ export default function AddProperty() {
     amenities: "",
   });
 
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setImageFile(file);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setImagePreview(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
 
     try {
+      let imageUrl = "";
+
+      // Upload image if provided
+      if (imageFile) {
+        setUploading(true);
+        const fileExt = imageFile.name.split(".").pop();
+        const fileName = `${Math.random()}.${fileExt}`;
+        const filePath = `${fileName}`;
+
+        const { error: uploadError } = await supabase.storage
+          .from("property-images")
+          .upload(filePath, imageFile);
+
+        if (uploadError) throw uploadError;
+
+        const { data: { publicUrl } } = supabase.storage
+          .from("property-images")
+          .getPublicUrl(filePath);
+
+        imageUrl = publicUrl;
+        setUploading(false);
+      }
+
       const encrypted = encryptPropertyData({
         title: formData.title,
         description: formData.description,
@@ -50,6 +88,7 @@ export default function AddProperty() {
           encrypted_price: JSON.stringify(encrypted.encrypted_price),
           encrypted_location: JSON.stringify(encrypted.encrypted_location),
           encrypted_size: JSON.stringify(encrypted.encrypted_size),
+          image_url: imageUrl || null,
           status: "active",
         },
       ]);
@@ -70,6 +109,7 @@ export default function AddProperty() {
       });
     } finally {
       setLoading(false);
+      setUploading(false);
     }
   };
 
@@ -182,6 +222,29 @@ export default function AddProperty() {
                 />
               </div>
 
+              <div className="space-y-2">
+                <Label htmlFor="image">Property Image</Label>
+                <Input
+                  id="image"
+                  type="file"
+                  accept="image/*"
+                  onChange={handleImageChange}
+                  className="cursor-pointer"
+                />
+                {imagePreview && (
+                  <div className="mt-2 relative h-48 rounded-lg overflow-hidden border">
+                    <img
+                      src={imagePreview}
+                      alt="Preview"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  Images are NOT encrypted - they serve as marketing material to attract buyers
+                </p>
+              </div>
+
               <div className="bg-muted/50 p-4 rounded-lg flex gap-3">
                 <Lock className="h-5 w-5 text-encrypted flex-shrink-0 mt-0.5" />
                 <p className="text-sm text-muted-foreground">
@@ -189,8 +252,8 @@ export default function AddProperty() {
                 </p>
               </div>
 
-              <Button type="submit" className="w-full" size="lg" disabled={loading}>
-                {loading ? "Encrypting & Saving..." : "Add Encrypted Property"}
+              <Button type="submit" className="w-full" size="lg" disabled={loading || uploading}>
+                {uploading ? "Uploading Image..." : loading ? "Encrypting & Saving..." : "Add Encrypted Property"}
               </Button>
             </form>
           </CardContent>

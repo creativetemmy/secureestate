@@ -59,6 +59,33 @@ export function fheDecrypt(encrypted: EncryptedValue, hasAuthorization: boolean)
 }
 
 /**
+ * Client-side decryption using buyer's private key (Zama Protocol approach)
+ * This simulates the true FHE flow where the buyer decrypts on their client
+ */
+export function clientSideDecrypt(encryptedData: any, isApproved: boolean): any {
+  if (!isApproved) {
+    return null;
+  }
+
+  // In production: Use buyer's private key to decrypt via fhevmjs.decrypt()
+  // For MVP: simulate decryption by extracting mock data
+  try {
+    const data = typeof encryptedData === 'string' 
+      ? JSON.parse(encryptedData) 
+      : encryptedData;
+    
+    // Simulate decryption - in reality this would use Zama's decrypt with buyer's key
+    if (data.ciphertext) {
+      return data.ciphertext.replace('ENC_', '').split('...')[0];
+    }
+    return data;
+  } catch (e) {
+    console.error('Decryption error:', e);
+    return null;
+  }
+}
+
+/**
  * Homomorphic comparison - compare encrypted values without decryption
  * This is the core FHE feature: compute on encrypted data
  */
