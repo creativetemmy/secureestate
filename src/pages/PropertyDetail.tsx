@@ -6,10 +6,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { EncryptedBadge } from "@/components/EncryptedBadge";
-import { ArrowLeft, Shield, Lock, MapPin, Ruler, Home, CheckCircle, Clock } from "lucide-react";
+import { ArrowLeft, Shield, Lock, MapPin, Ruler, Home, CheckCircle, Clock, Key } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
+import { clientSideDecrypt } from "@/lib/fhe";
 
 export default function PropertyDetail() {
   const { id } = useParams();
@@ -21,6 +22,8 @@ export default function PropertyDetail() {
   const [accessRequest, setAccessRequest] = useState<any>(null);
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [decryptedData, setDecryptedData] = useState<any>(null);
+  const [showDecrypted, setShowDecrypted] = useState(false);
 
   useEffect(() => {
     if (user && id) {
@@ -101,6 +104,33 @@ export default function PropertyDetail() {
     }
   };
 
+  const handleDecrypt = () => {
+    if (!property || !accessRequest || accessRequest.status !== "approved") {
+      toast({
+        title: "Unauthorized",
+        description: "You need approved access to decrypt this property",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Client-side decryption using buyer's key (Zama Protocol approach)
+    const decrypted = {
+      location: clientSideDecrypt(property.encrypted_location, true),
+      price: clientSideDecrypt(property.encrypted_price, true),
+      size: clientSideDecrypt(property.encrypted_size, true),
+      data: clientSideDecrypt(property.encrypted_data, true),
+    };
+
+    setDecryptedData(decrypted);
+    setShowDecrypted(true);
+
+    toast({
+      title: "Decryption Complete",
+      description: "Property details decrypted using your private key",
+    });
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -138,8 +168,16 @@ export default function PropertyDetail() {
           <div className="md:col-span-2 space-y-6">
             {/* Property Image */}
             <Card className="overflow-hidden">
-              <div className="h-96 bg-muted flex items-center justify-center relative">
-                <Home className="h-32 w-32 text-muted-foreground/20" />
+              <div className="h-96 bg-muted flex items-center justify-center relative overflow-hidden">
+                {property.image_url ? (
+                  <img
+                    src={property.image_url}
+                    alt="Property"
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <Home className="h-32 w-32 text-muted-foreground/20" />
+                )}
                 <div className="absolute top-4 right-4">
                   <EncryptedBadge size="lg" />
                 </div>
@@ -149,67 +187,130 @@ export default function PropertyDetail() {
               </div>
             </Card>
 
-            {/* Encrypted Details */}
+            {/* Encrypted/Decrypted Details */}
             <Card className="bg-card-gradient">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                  <Shield className="h-5 w-5 text-encrypted" />
-                  Encrypted Property Information
+                  {showDecrypted ? (
+                    <>
+                      <Key className="h-5 w-5 text-accent" />
+                      Decrypted Property Information
+                    </>
+                  ) : (
+                    <>
+                      <Shield className="h-5 w-5 text-encrypted" />
+                      Encrypted Property Information
+                    </>
+                  )}
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-                      <MapPin className="h-4 w-4" />
-                      Location
-                    </div>
-                    <p className="font-mono text-lg text-encrypted flex items-center gap-2">
-                      <Lock className="h-4 w-4" />
-                      Protected
-                    </p>
-                  </div>
+                {showDecrypted && decryptedData ? (
+                  <>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+                          <MapPin className="h-4 w-4" />
+                          Location
+                        </div>
+                        <p className="font-mono text-lg text-accent">
+                          {decryptedData.location || "N/A"}
+                        </p>
+                      </div>
 
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-                      <Ruler className="h-4 w-4" />
-                      Size
-                    </div>
-                    <p className="font-mono text-lg text-encrypted flex items-center gap-2">
-                      <Lock className="h-4 w-4" />
-                      Protected
-                    </p>
-                  </div>
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+                          <Ruler className="h-4 w-4" />
+                          Size
+                        </div>
+                        <p className="font-mono text-lg text-accent">
+                          {decryptedData.size || "N/A"}
+                        </p>
+                      </div>
 
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-                      <Home className="h-4 w-4" />
-                      Price
-                    </div>
-                    <p className="font-mono text-lg text-encrypted flex items-center gap-2">
-                      <Lock className="h-4 w-4" />
-                      Protected
-                    </p>
-                  </div>
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+                          <Home className="h-4 w-4" />
+                          Price
+                        </div>
+                        <p className="font-mono text-lg text-accent">
+                          ${decryptedData.price || "N/A"}
+                        </p>
+                      </div>
 
-                  <div className="space-y-2">
-                    <div className="text-sm font-medium text-muted-foreground">
-                      Property Type
+                      <div className="space-y-2">
+                        <div className="text-sm font-medium text-muted-foreground">
+                          Property Type
+                        </div>
+                        <p className="font-mono text-lg text-accent">
+                          {decryptedData.data || "N/A"}
+                        </p>
+                      </div>
                     </div>
-                    <p className="font-mono text-lg text-encrypted flex items-center gap-2">
-                      <Lock className="h-4 w-4" />
-                      Protected
-                    </p>
-                  </div>
-                </div>
 
-                <div className="pt-4 border-t">
-                  <p className="text-sm text-muted-foreground">
-                    <strong>FHE Protection:</strong> All property details are encrypted
-                    using Fully Homomorphic Encryption. Request access from the property
-                    owner to decrypt and view sensitive information.
-                  </p>
-                </div>
+                    <div className="pt-4 border-t">
+                      <p className="text-sm text-muted-foreground">
+                        <strong>✓ Decrypted:</strong> Data decrypted using your private key
+                        via Zama Protocol FHE.
+                      </p>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+                          <MapPin className="h-4 w-4" />
+                          Location
+                        </div>
+                        <p className="font-mono text-lg text-encrypted flex items-center gap-2">
+                          <Lock className="h-4 w-4" />
+                          Protected
+                        </p>
+                      </div>
+
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+                          <Ruler className="h-4 w-4" />
+                          Size
+                        </div>
+                        <p className="font-mono text-lg text-encrypted flex items-center gap-2">
+                          <Lock className="h-4 w-4" />
+                          Protected
+                        </p>
+                      </div>
+
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+                          <Home className="h-4 w-4" />
+                          Price
+                        </div>
+                        <p className="font-mono text-lg text-encrypted flex items-center gap-2">
+                          <Lock className="h-4 w-4" />
+                          Protected
+                        </p>
+                      </div>
+
+                      <div className="space-y-2">
+                        <div className="text-sm font-medium text-muted-foreground">
+                          Property Type
+                        </div>
+                        <p className="font-mono text-lg text-encrypted flex items-center gap-2">
+                          <Lock className="h-4 w-4" />
+                          Protected
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="pt-4 border-t">
+                      <p className="text-sm text-muted-foreground">
+                        <strong>FHE Protection:</strong> All property details are encrypted
+                        using Fully Homomorphic Encryption. Request access from the property
+                        owner to decrypt and view sensitive information.
+                      </p>
+                    </div>
+                  </>
+                )}
               </CardContent>
             </Card>
           </div>
@@ -267,15 +368,30 @@ export default function PropertyDetail() {
                     )}
 
                     {accessRequest.status === "approved" && (
-                      <div className="p-4 bg-accent/10 border border-accent/20 rounded-lg space-y-2">
-                        <div className="flex items-center gap-2 text-accent">
-                          <CheckCircle className="h-5 w-5" />
-                          <span className="font-semibold">Access Granted</span>
+                      <>
+                        <div className="p-4 bg-accent/10 border border-accent/20 rounded-lg space-y-2">
+                          <div className="flex items-center gap-2 text-accent">
+                            <CheckCircle className="h-5 w-5" />
+                            <span className="font-semibold">Access Granted</span>
+                          </div>
+                          <p className="text-sm text-muted-foreground">
+                            You now have authorization to view decrypted property details
+                          </p>
                         </div>
-                        <p className="text-sm text-muted-foreground">
-                          You now have authorization to view decrypted property details
+
+                        <Button
+                          onClick={handleDecrypt}
+                          className="w-full bg-accent hover:bg-accent/90"
+                          size="lg"
+                        >
+                          <Key className="h-4 w-4 mr-2" />
+                          {showDecrypted ? "Viewing Decrypted Data" : "Decrypt with My Key"}
+                        </Button>
+
+                        <p className="text-xs text-muted-foreground text-center">
+                          Decryption happens client-side using your private key (Zama Protocol)
                         </p>
-                      </div>
+                      </>
                     )}
 
                     {accessRequest.status === "rejected" && (

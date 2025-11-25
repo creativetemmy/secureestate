@@ -86,6 +86,7 @@ export type Database = {
           encrypted_price: string
           encrypted_size: string
           id: string
+          image_url: string | null
           status: string
           updated_at: string
         }
@@ -97,6 +98,7 @@ export type Database = {
           encrypted_price: string
           encrypted_size: string
           id?: string
+          image_url?: string | null
           status?: string
           updated_at?: string
         }
@@ -108,6 +110,7 @@ export type Database = {
           encrypted_price?: string
           encrypted_size?: string
           id?: string
+          image_url?: string | null
           status?: string
           updated_at?: string
         }

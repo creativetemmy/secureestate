@@ -167,6 +167,7 @@ export default function Marketplace() {
                 <PropertyCard
                   key={property.id}
                   id={property.id}
+                  imageUrl={property.image_url}
                   status={property.status}
                 />
               ))}
