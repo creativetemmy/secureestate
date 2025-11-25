@@ -57,10 +57,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const fetchUserRole = async (userId: string) => {
     try {
       const { data, error } = await supabase
-        .from("profiles")
+        .from("user_roles")
         .select("role")
         .eq("user_id", userId)
-        .single();
+        .maybeSingle();
 
       if (error) throw error;
       setIsAdmin(data?.role === "admin");
@@ -90,11 +90,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             {
               user_id: data.user.id,
               email: data.user.email!,
-              role: "buyer",
             },
           ]);
 
         if (profileError) throw profileError;
+
+        // Create user role
+        const { error: roleError } = await supabase
+          .from("user_roles")
+          .insert([
+            {
+              user_id: data.user.id,
+              role: "buyer",
+            },
+          ]);
+
+        if (roleError) throw roleError;
 
         toast({
           title: "Account created!",
