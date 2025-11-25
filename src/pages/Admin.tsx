@@ -67,7 +67,7 @@ export default function Admin() {
           .from("access_requests")
           .select(`
             *,
-            profiles!access_requests_requester_id_fkey(email)
+            profiles!requester_id(email)
           `)
           .in("property_id", propertyIds)
           .order("created_at", { ascending: false });
